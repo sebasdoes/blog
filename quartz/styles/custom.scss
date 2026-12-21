@@ -1,0 +1,39 @@
+// custom.scss — the Quartz GitHub Action copies this over Quartz's own
+// custom stylesheet before building; it layers above quartz-base styles.
+
+// Hyper-minimal left rail: site title, explorer, graph and backlinks are
+// disabled in quartz.config.yaml, so the left sidebar only holds the toolbar
+// icons (search, dark mode, reader mode) stacked vertically on wider screens.
+.page {
+  & > #quartz-body {
+    // Breakpoints mirror Quartz's defaults: mobile <= 800px, tablet <= 1200px.
+    // Desktop: narrow icon rail | content | default right column (TOC).
+    @media (min-width: 1200px) {
+      grid-template-columns: 4rem auto 320px;
+    }
+    @media (min-width: 800px) and (max-width: 1199.98px) {
+      grid-template-columns: 4rem minmax(0, 1fr);
+    }
+  }
+
+  & .sidebar.left {
+    padding: 2rem 0.75rem;
+
+    @media (min-width: 800px) {
+      align-items: center;
+
+      // Stack the toolbar vertically instead of the default flex row
+      // (row layout is kept on mobile, where the sidebar is a top bar).
+      & .flex-component {
+        flex-direction: column !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+      }
+
+      // Icon-only buttons: hide the "Search" label
+      & .search-button > p {
+        display: none;
+      }
+    }
+  }
+}

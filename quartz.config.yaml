@@ -20,22 +20,42 @@ configuration:
 
 plugins:
   # Theme. The plugin converts any Obsidian community theme at build time.
+  # mode: dark = only the theme's dark variant is shipped — the site is
+  # always dark (Mocha) and the light/dark toggle is hidden.
   - source: "@quartz-themes/core"
     enabled: true
     options:
       theme: Catppuccin
-      mode: both
+      mode: dark
 
-  # Blog preset extra: recent notes in the left sidebar.
+  # Hyper-minimal layout: no graph, no backlinks, no sidebar site title,
+  # no explorer; recent posts only on the desktop home page.
+  - source: "@quartz-community/graph"
+    enabled: false
+  - source: "@quartz-community/backlinks"
+    enabled: false
+  - source: "@quartz-community/page-title"
+    enabled: false
+  - source: "@quartz-community/explorer"
+    enabled: false
   - source: "@quartz-community/recent-notes"
     enabled: true
     options:
-      title: Recent Notes
+      title: Recent posts
       limit: 5
       showTags: true
     layout:
       position: left
       priority: 25
+      display: desktop-only
+      condition: is-index
+  - source: "@quartz-community/spacer"
+    enabled: false
+  # Darkmode: must stay ENABLED — it sets the `saved-theme` body attribute the
+  # theme CSS scopes its rules by. With @quartz-themes/core mode: dark the
+  # toggle button itself is hidden.
+  - source: "@quartz-community/darkmode"
+    enabled: true
 
   # Comments via giscus. Disabled until you create the giscus app and fill in
   # repo / repoId / categoryId — see https://quartz.jzhao.xyz/plugins/comments
