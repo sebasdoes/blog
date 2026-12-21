@@ -1,0 +1,58 @@
+extends: default
+
+configuration:
+  # TODO: set the site name you want in the header and browser tabs.
+  pageTitle: The Garden
+  pageTitleSuffix: ""
+  enableSPA: true
+  enablePopovers: true
+  locale: en-US
+  # TODO: real GitHub Pages URL (<user>.github.io/<repo-name> or custom domain).
+  # Used for the sitemap and the RSS feed. No protocol, no slashes around it.
+  baseUrl: sebasdoes.github.io/garden
+  ignorePatterns:
+    - private
+    - templates
+    - .obsidian
+  links:
+    markdownLinkResolution: shortest
+  contentIndex:
+    enableSiteMap: true
+    enableRSS: true
+
+plugins:
+  # Theme. Geeky-professional dark palette; alternatives (aesthetica, nord, 90s-retro, ...)
+  # are listed at quartz-themes.saberzero.one — change `theme:` below.
+  - source: "@quartz-themes/core"
+    enabled: true
+    options:
+      theme: tokyo-night
+      mode: both
+
+  # Blog preset extra: recent notes in the left sidebar.
+  - source: "@quartz-community/recent-notes"
+    enabled: true
+    options:
+      title: Recent Notes
+      limit: 5
+      showTags: true
+    layout:
+      position: left
+      priority: 25
+
+  # Comments via giscus. Disabled until you create the giscus app and fill in
+  # repo / repoId / categoryId — see https://quartz.jzhao.xyz/plugins/comments
+  - source: "@quartz-community/comments"
+    enabled: false
+    options:
+      provider: giscus
+      options:
+        repo: TODO:username/repo-name
+        category: Announcements
+        mapping: url
+        strict: true
+        inputPosition: bottom
+        lang: en
+    layout:
+      position: afterBody
+      priority: 10
