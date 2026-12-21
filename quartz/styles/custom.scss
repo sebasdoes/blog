@@ -9,10 +9,10 @@
     // Breakpoints mirror Quartz's defaults: mobile <= 800px, tablet <= 1200px.
     // Desktop: narrow icon rail | content | default right column (TOC).
     @media (min-width: 1200px) {
-      grid-template-columns: 4rem auto 320px;
+      grid-template-columns: 6rem auto 320px;
     }
     @media (min-width: 800px) and (max-width: 1199.98px) {
-      grid-template-columns: 4rem minmax(0, 1fr);
+      grid-template-columns: 6rem minmax(0, 1fr);
     }
   }
 
