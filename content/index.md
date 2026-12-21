@@ -6,6 +6,6 @@ Welcome. This site is a [Quartz 5](https://quartz.jzhao.xyz/) blog published str
 
 ## Where to go next
 
-- Read the first post: [[hello-quartz]] — it doubles as the reference for this vault's frontmatter conventions.
-- New posts go under `content/posts/`. A post with `draft: true` in its frontmatter stays off the site; flip it to `false` to publish on the next push.
+- New posts go under `content/posts/` — start from the post template in `content/templates/`. A post with `draft: true` in its frontmatter stays off the site; flip it to `false` to publish on the next push.
+- Frontmatter field reference: `content/templates/frontmatter-reference.md` (a template, so it isn't published).
 - Search lives in the left toolbar, the link graph in the right toolbar, and the five most recent notes in the sidebar.
