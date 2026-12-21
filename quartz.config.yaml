@@ -19,12 +19,11 @@ configuration:
     enableRSS: true
 
 plugins:
-  # Theme. Geeky-professional dark palette; alternatives (aesthetica, nord, 90s-retro, ...)
-  # are listed at quartz-themes.saberzero.one — change `theme:` below.
+  # Theme. The plugin converts any Obsidian community theme at build time.
   - source: "@quartz-themes/core"
     enabled: true
     options:
-      theme: tokyo-night
+      theme: Catppuccin
       mode: both
 
   # Blog preset extra: recent notes in the left sidebar.
