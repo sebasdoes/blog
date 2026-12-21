@@ -31,9 +31,11 @@
 
       // The search component's group style sets flex-grow: 1 — in the vertical
       // stack that would stretch its wrapper to fill leftover space. Pin to
-      // natural height.
+      // natural height, but stretch to the full rail width.
       & .flex-component > * {
         flex-grow: 0 !important;
+        align-self: stretch !important;
+        justify-self: stretch !important;
       }
     }
   }

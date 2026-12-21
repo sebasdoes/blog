@@ -46,7 +46,7 @@ plugins:
       showTags: true
     layout:
       position: left
-      priority: 25
+      priority: 40 # renders after the toolbar, so search sits on top of the list
       display: desktop-only
       condition: is-index
   - source: "@quartz-community/spacer"
