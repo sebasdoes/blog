@@ -1,15 +1,13 @@
 extends: default
 
 configuration:
-  # TODO: set the site name you want in the header and browser tabs.
-  pageTitle: The Garden
+  pageTitle: Blog
   pageTitleSuffix: ""
   enableSPA: true
   enablePopovers: true
   locale: en-US
-  # TODO: real GitHub Pages URL (<user>.github.io/<repo-name> or custom domain).
   # Used for the sitemap and the RSS feed. No protocol, no slashes around it.
-  baseUrl: sebasdoes.github.io/garden
+  baseUrl: sebasdoes.github.io/blog
   ignorePatterns:
     - private
     - templates

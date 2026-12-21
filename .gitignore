@@ -1,7 +1,6 @@
-# Obsidian workspace/settings are personal and churn constantly — keep them out
-# of the public repo. Quartz skips .obsidian when building either way.
-.obsidian/
-# Build cache from local `npx quartz build --serve` runs
+# Obsidian settings are tracked in git (vault settings sync), but the
+# .obsidian folder stays excluded from the published site — see
+# ignorePatterns in quartz.config.yaml (Quartz skips it anyway).
 .quartz-cache/
 .DS_Store
 node_modules/
