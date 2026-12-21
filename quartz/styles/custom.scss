@@ -30,6 +30,13 @@
         align-items: center !important;
       }
 
+      // The search component's group style sets flex-grow: 1 — in the vertical
+      // rail that stretches its wrapper down the whole empty column and
+      // misplaces the buttons. Pin everything to natural height.
+      & .flex-component > * {
+        flex-grow: 0 !important;
+      }
+
       // Icon-only buttons: hide the "Search" label
       & .search-button > p {
         display: none;

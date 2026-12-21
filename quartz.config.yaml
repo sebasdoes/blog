@@ -29,7 +29,7 @@ plugins:
       mode: dark
 
   # Hyper-minimal layout: no graph, no backlinks, no sidebar site title,
-  # no explorer; recent posts only on the desktop home page.
+  # no explorer, no reader mode; recent posts only on the desktop home page.
   - source: "@quartz-community/graph"
     enabled: false
   - source: "@quartz-community/backlinks"
@@ -50,6 +50,8 @@ plugins:
       display: desktop-only
       condition: is-index
   - source: "@quartz-community/spacer"
+    enabled: false
+  - source: "@quartz-community/reader-mode"
     enabled: false
   # Darkmode: must stay ENABLED — it sets the `saved-theme` body attribute the
   # theme CSS scopes its rules by. With @quartz-themes/core mode: dark the
