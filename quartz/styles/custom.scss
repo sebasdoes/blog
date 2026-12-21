@@ -1,18 +1,20 @@
 // custom.scss — the Quartz GitHub Action copies this over Quartz's own
 // custom stylesheet before building; it layers above quartz-base styles.
 
-// Hyper-minimal left rail: site title, explorer, graph and backlinks are
-// disabled in quartz.config.yaml, so the left sidebar only holds the toolbar
-// icons (search, dark mode, reader mode) stacked vertically on wider screens.
+// Minimal left sidebar: site title, explorer, graph, backlinks and reader-mode
+// are disabled in quartz.config.yaml, so the left column holds only the
+// toolbar (search, dark mode — toggle hidden — stacked vertically on wider
+// screens) and, on the home page, the recent-posts list. The column is fixed
+// at 15rem so the search bar and list have room.
 .page {
   & > #quartz-body {
     // Breakpoints mirror Quartz's defaults: mobile <= 800px, tablet <= 1200px.
     // Desktop: narrow icon rail | content | default right column (TOC).
     @media (min-width: 1200px) {
-      grid-template-columns: 6rem auto 320px;
+      grid-template-columns: 15rem auto 320px;
     }
     @media (min-width: 800px) and (max-width: 1199.98px) {
-      grid-template-columns: 6rem minmax(0, 1fr);
+      grid-template-columns: 15rem minmax(0, 1fr);
     }
   }
 
@@ -20,26 +22,18 @@
     padding: 2rem 0.75rem;
 
     @media (min-width: 800px) {
-      align-items: center;
-
       // Stack the toolbar vertically instead of the default flex row
       // (row layout is kept on mobile, where the sidebar is a top bar).
       & .flex-component {
         flex-direction: column !important;
         flex-wrap: nowrap !important;
-        align-items: center !important;
       }
 
       // The search component's group style sets flex-grow: 1 — in the vertical
-      // rail that stretches its wrapper down the whole empty column and
-      // misplaces the buttons. Pin everything to natural height.
+      // stack that would stretch its wrapper to fill leftover space. Pin to
+      // natural height.
       & .flex-component > * {
         flex-grow: 0 !important;
-      }
-
-      // Icon-only buttons: hide the "Search" label
-      & .search-button > p {
-        display: none;
       }
     }
   }
