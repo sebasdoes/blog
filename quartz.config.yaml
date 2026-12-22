@@ -15,7 +15,7 @@ configuration:
   links:
     markdownLinkResolution: shortest
   contentIndex:
-    enableSiteMap: true
+    enableSiteMap: false
     enableRSS: true
 
 plugins:
@@ -42,8 +42,8 @@ plugins:
     enabled: true
     options:
       title: Recent posts
-      limit: 5
-      showTags: true
+      limit: 0
+      showTags: false
     layout:
       position: left
       priority: 40 # renders after the toolbar, so search sits on top of the list
