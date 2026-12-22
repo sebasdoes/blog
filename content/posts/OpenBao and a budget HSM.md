@@ -45,7 +45,6 @@ When connecting this to OpenBao, there are more components:
 For more information about OpenBao's security architecture, see [here](https://openbao.org/docs/internals/security/) and [here](https://openbao.org/docs/internals/architecture/)
 
 ### Chain of trust
-
 ```mermaid
 flowchart TD
     subgraph HSM["Pico HSM (RP2350) — keys never leave"]
@@ -310,7 +309,7 @@ bao write -field=csr pki/intermediate/generate/kms \
 Sign the CSR. Note that the two variables `$CAPASSWORDFILE` and `$STEPPATH` need to be adjusted to your situation. 
 
 > [!NOTE]  What if you don't use Step?
-> Doesn't matter, sign it with you rown tooling. As long as you get the signed CA, the rest of the steps are exactly the same. 
+> Doesn't matter, sign it with your own tooling. As long as you get the signed CA, the rest of the steps are exactly the same. 
 ```
 step certificate sign --profile intermediate-ca --omit-cn-san \
   --password-file $CAPASSWORDFILE \
