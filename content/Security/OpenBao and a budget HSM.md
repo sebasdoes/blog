@@ -22,7 +22,7 @@ Vault (and OpenBao) support auto-unseal mechanisms; a fairly secure backend for 
 
 A while back I ran into the [Pico Keys Project](https://www.picokeys.com/). It allows you to use a Raspberry Pi Pico (and later the Pico 2 and ESP32-S3) as either a Fido key or an HSM. The Pico 2 introduces Secure Boot and Secure Lock for keys. After this the Pico 2 can be a fairly secure HSM on a budget.
 
-# Security
+# Design
 ## Key hierarchy
 ### HSM
 PicoHSM uses a hierarchy of encryption keys to ensure that the root of trust is tamper proof and keys can be rotated if leaked.  AI described the key hierarchy as follows:
@@ -97,6 +97,190 @@ flowchart TD
     LEAF -.->|verified against| RCA
 ```
 
+## Diagrams
+
+> [!error] Ai-generated
+> These diagrams and tables are AI generated and are pending verification and improvement.
+
+### System Context
+
+```mermaid
+C4Context
+    title System Context — OpenBao HSM-backed CA
+
+    Person(operator, "Operator", "Administers OpenBao, the HSM PIN/DKEK and the offline root")
+
+    System(bao, "OpenBao HSM-backed CA", "Secrets manager + internal PKI/ACME. Auto-unseals from HSM, signs certs with a P-384 key kept in hardware")
+
+    System_Ext(hsm, "Pico HSM", "USB CCID PKCS#11 token (RP2350): MKEK, DKEK, RSA seal key, P-384 CA key")
+    System_Ext(caddy, "Caddy reverse proxy", "External system: ACME client for internal sites")
+    System_Ext(certbot, "certbot", "ACME client on the ca host (test.lan, ca.lan)")
+
+    System_Ext(rootca, "Offline step root CA", "Trust anchor; signs the intermediate once")
+    System_Ext(dns, "Internal DNS resolver", "10.0.25.1 — used for ACME dns-01 lookups")
+    System_Ext(clients, "Service clients", "Browsers / services trusting the root CA")
+
+    Rel(operator, bao, "bao CLI / API", "HTTPS 8200")
+    Rel(operator, hsm, "PIN, DKEK shares, keygen, OTP burn", "pkcs11-tool / sc-hsm-tool")
+    Rel(operator, rootca, "Signs intermediate CSR", "step CLI offline")
+
+    Rel(caddy, bao, "ACME: directory, new-order, finalize (EAB)", "HTTPS 8200")
+    Rel(certbot, bao, "ACME: directory, new-order, finalize (EAB)", "HTTPS 8200")
+    Rel(bao, caddy, "http-01 / tls-alpn-01 validation", "HTTP 80 / TLS 443")
+    Rel(bao, hsm, "PKCS#11: unseal + sign", "CCID over USB")
+    Rel(bao, dns, "dns-01 TXT lookups", "DNS 53")
+    Rel(bao, rootca, "One-time intermediate CSR", "offline")
+    Rel(clients, caddy, "HTTPS, verified against root CA", "TLS 443")
+```
+
+| Component                               | Description                                                                                                                         | Interacts with                                                                                                                                                                                                                                            |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Operator                                | The human running the homelab: OpenBao admin, HSM custodian, root CA holder                                                         | → OpenBao HSM-backed CA: `bao` CLI/API over HTTPS :8200, issues and configures things. <br>→ Pico HSM: PIN, DKEK shares, key generation, OTP burn via `pkcs11-tool`/`sc-hsm-tool`. <br>→ Offline step root CA: signs the intermediate CSR with `step` CLI |
+| OpenBao HSM-backed CA (system in scope) | Secrets manager + internal PKI + ACME server that auto-unseals from, and signs via, the Pico HSM                                    | → Pico HSM: PKCS#11 calls through OpenSC/pcscd over USB CCID (unseal, sign).<br>→ Internal DNS: dns-01 TXT lookups. <br>→ Caddy: http-01/tls-alpn-01 challenge requests. → Offline root CA: one-time intermediate CSR (offline)                           |
+| Pico HSM                                | USB CCID PKCS#11 token on RP2350 (firmware 6.6): holds the MKEK, DKEK, RSA-4096 seal key and P-384 CA key; private keys never leave | ← OpenBao: PKCS#11 decrypt (OAEP) and sign (ECDSA) requests. <br>← Operator: provisioning and maintenance commands                                                                                                                                        |
+| Caddy (external)                        | Reverse proxy for internal sites; acts as an ACME client with per-site issuer, EAB and trusted_roots                                | → OpenBao: ACME directory, new-order, challenge, finalize over HTTPS :8200 with EAB. <br>← OpenBao: challenge validation on :80/:443. <br>→ Service clients: serves HTTPS using the issued leaf                                                           |
+| certbot (external)                      | ACME client + systemd timer on the ca host; also renews the OpenBao listener certificate                                            | → OpenBao: ACME orders over HTTPS :8200 with EAB (account already registered). <br>← OpenBao: http-01 validation of the target host                                                                                                                       |
+| Offline step root CA (external)         | Self-hosted root trust anchor; used only to sign the new intermediate (and to renew it later)                                       | → OpenBao HSM-backed CA: signs the intermediate CSR once, offline. Trust anchor for service clients                                                                                                                                                       |
+| Internal DNS resolver (external)        | Resolver at 10.0.25.1:53 used by the ACME challenge engine for dns-01                                                               | ← OpenBao: TXT lookups for `_acme-challenge.<name>`                                                                                                                                                                                                       |
+| Service clients (external)              | Browsers and services that connect over HTTPS                                                                                       | → Caddy: HTTPS requests; verify leaf certs against the step root CA                                                                                                                                                                                       |
+
+### Container diagram
+
+```mermaid
+C4Container
+    title Containers — ca host + HSM
+
+    Person(operator, "Operator", "bao CLI, maintenance")
+
+    System_Boundary(cahost, "ca host (Debian)") {
+        Container(server, "OpenBao server", "Go binary, .deb", "API :8200, seal/unseal, PKI, ACME, Raft")
+        Container(plugin, "kms-pkcs11 plugin", "cgo plugin process v0.4.0", "Loads OpenSC; serves auto-unseal and External Keys")
+        Container(pcscd, "pcscd + OpenSC", "pcscd, libccid, opensc-pkcs11.so", "PKCS#11 → PC/SC → CCID")
+        ContainerDb(raft, "Raft storage", "/var/lib/openbao", "Barrier-encrypted: KV, certs, ACME accounts, seal config")
+    }
+
+    Container_Ext(hsm, "Pico HSM", "RP2350, pico-hsm 6.6", "MKEK · DKEK · bao-seal (RSA-4096) · bao-pki-intermediate (P-384)")
+    System_Ext(caddy, "Caddy", "Reverse proxy + ACME client", "Per-site issuer acme, EAB, trusted_roots")
+    System_Ext(certbot, "certbot", "ACME client + systemd timer")
+    System_Ext(rootca, "Offline step root CA", "root cert + key, offline")
+    System_Ext(dns, "Internal DNS", "10.0.25.1:53")
+    System_Ext(clients, "Service clients", "Trust the step root CA")
+
+    Rel(operator, server, "bao CLI / API", "HTTPS 8200")
+    Rel(caddy, server, "ACME (directory, order, challenge)", "HTTPS 8200 + EAB")
+    Rel(certbot, server, "ACME", "HTTPS 8200 + EAB")
+    Rel(server, caddy, "http-01 / tls-alpn-01 validation", "HTTP 80 / TLS 443")
+    Rel(server, dns, "dns-01 lookups", "DNS 53")
+
+    Rel(server, plugin, "Seal + external key ops, plugin RPC", "stdio / mTLS")
+    Rel(plugin, pcscd, "PKCS#11 calls", "dlopen + PC/SC socket")
+    Rel(pcscd, hsm, "CCID APDUs", "USB")
+    Rel(server, raft, "Barrier-encrypted read/write")
+    Rel(operator, rootca, "Sign intermediate CSR once", "offline")
+    Rel(clients, caddy, "HTTPS", "TLS 443")
+```
+
+
+| Container                  | Description                                                                                                                 | Interacts with                                                                                                                                                                                                                      |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenBao server             | Go binary from the Debian package, API on TLS :8200; embeds the PKI and ACME engines and the Raft storage layer             | → kms-pkcs11 plugin: seal + external-key operations via plugin RPC. <br>→ Raft storage: barrier-encrypted reads/writes. <br>→ Caddy / certbot: ACME responses over HTTPS. → Internal DNS: dns-01 lookups. <br>← Operator: `bao` CLI |
+| kms-pkcs11 plugin          | Separate cgo plugin process (v0.4.0) that loads OpenSC and speaks PKCS#11; serves both auto-unseal and External Keys        | ← OpenBao server: plugin RPC (decrypt OAEP for seal, ECDSA sign for PKI). <br>→ pcscd + OpenSC: dlopens `opensc-pkcs11.so`, uses PC/SC socket                                                                                       |
+| pcscd + OpenSC             | Host daemons/libraries: pcscd, libccid, opensc-pkcs11.so; bridges PKCS#11 to USB CCID                                       | ← kms-pkcs11 plugin: PKCS#11 API. <br>→ Pico HSM: CCID APDUs over USB                                                                                                                                                               |
+| Raft storage               | Integrated storage (file-backed, barrier-encrypted); holds secrets, cert store, ACME accounts, issue metadata               | ← OpenBao server: all state reads/writes (barrier-encrypted)                                                                                                                                                                        |
+| Pico HSM (container ext.)  | Hardware token: MKEK (encrypted by PIN-derived key, masked by OTP key), DKEK under MKEK, `bao-seal`, `bao-pki-intermediate` | ← pcscd: CCID APDUs. <br>← Operator: provisioning. Produces/consumes nothing else — only encrypted blobs leave it                                                                                                                   |
+| Caddy (external)           | Reverse proxy / ACME client for internal sites                                                                              | → OpenBao server: ACME HTTPS + EAB. <br>← OpenBao server: http-01/tls-alpn-01 validation. <br>→ Service clients: HTTPS                                                                                                              |
+| certbot (external)         | ACME client + systemd timer, on the ca host                                                                                 | → OpenBao server: ACME HTTPS + EAB. <br>← OpenBao server: http-01 validation                                                                                                                                                        |
+| Offline root CA (external) | Root cert + key stored offline                                                                                              | ← Operator: signs intermediate CSR. Trust anchor for clients                                                                                                                                                                        |
+| Internal DNS (external)    | Internal resolver 10.0.25.1:53                                                                                              | ← OpenBao server: dns-01 TXT lookups                                                                                                                                                                                                |
+| Service clients (external) | Consumers of internal HTTPS services                                                                                        | → Caddy: HTTPS, verify leaf against step root                                                                                                                                                                                       |
+| Operator (person)          | Human admin                                                                                                                 | → OpenBao server: `bao` CLI. <br>→ Offline root CA: signs CSR                                                                                                                                                                       |
+
+
+### Components (inside OpenBao + plugin path)
+
+```mermaid
+C4Component
+    title Components — ACME issuance with an HSM-backed issuer
+
+    Container_Boundary(bao, "OpenBao server") {
+        Component(api, "API listener", "TLS :8200", "REST API, ACME routes, bao CLI endpoint")
+        Component(seal, "Seal manager (pkcs11)", "core/seal", "Auto-unseal at start: RSA-OAEP decrypt of root key, periodic canary")
+        Component(extkeys, "External Keys registry", "sys/external-keys", "config → key mapping + per-mount grants")
+        Component(acme, "ACME server", "/v1/pki/roles/:role/acme/*", "directory, accounts + EAB, orders, finalize")
+        Component(challenge, "Challenge engine", "http-01 / dns-01 / tls-alpn-01", "Identifier validation")
+        Component(pki, "PKI secrets engine", "pki/*", "Issuers, roles, certificate store, CRL/OCSP")
+        Component(storage, "Raft storage layer", "barrier encryption", "Encrypted KV, cert store, ACME state")
+    }
+
+    Container_Boundary(host, "ca host") {
+        Component(plugin, "kms-pkcs11 plugin", "openbao-plugin-kms-pkcs11", "PKCS#11 operations: decrypt OAEP, ECDSA sign")
+        Component(opensc, "OpenSC + pcscd", "opensc-pkcs11.so, pcscd", "PKCS#11 → PC/SC → CCID")
+    }
+
+    Container_Ext(hsm, "Pico HSM", "RP2350", "bao-seal (RSA-4096) · bao-pki-intermediate (P-384)")
+    System_Ext(caddy, "Caddy", "ACME client")
+    System_Ext(certbot, "certbot", "ACME client")
+    System_Ext(dns, "Internal DNS", "10.0.25.1:53")
+    System_Ext(rootca, "Offline root CA", "Signed the intermediate cert once")
+```
+
+
+```mermaid
+C4Component
+    title Components — ACME issuance with an HSM-backed issuer
+
+    Component(api, "API listener", "TLS :8200", "REST API, ACME routes, bao CLI endpoint")
+    Component(acme, "ACME server", "/v1/pki/roles/:role/acme/*", "directory, accounts + EAB, orders, finalize")
+    Component(challenge, "Challenge engine", "http-01 / dns-01 / tls-alpn-01", "Identifier validation")
+    Component(pki, "PKI secrets engine", "pki/*", "Issuers, roles, certificate store, CRL/OCSP")
+    Component(extkeys, "External Keys registry", "sys/external-keys", "config → key mapping + per-mount grants")
+    Component(seal, "Seal manager (pkcs11)", "core/seal", "Auto-unseal: RSA-OAEP decrypt of root key, canary")
+    Component(storage, "Raft storage layer", "barrier encryption", "Encrypted KV, cert store, ACME state")
+
+    Component(plugin, "kms-pkcs11 plugin", "openbao-plugin-kms-pkcs11", "Decrypt OAEP, ECDSA sign")
+    Component(opensc, "OpenSC + pcscd", "opensc-pkcs11.so, pcscd", "PKCS#11 → PC/SC → CCID")
+    Container_Ext(hsm, "Pico HSM", "RP2350", "bao-seal · bao-pki-intermediate")
+    System_Ext(caddy, "Caddy", "ACME client")
+    System_Ext(certbot, "certbot", "ACME client")
+    System_Ext(dns, "Internal DNS", "10.0.25.1:53")
+    System_Ext(rootca, "Offline root CA", "Signed intermediate once")
+
+    Rel(caddy, api, "ACME over HTTPS + EAB")
+    Rel(certbot, api, "ACME over HTTPS + EAB")
+    Rel(api, acme, "routes /acme/*")
+    Rel(api, pki, "issue / sign / revoke")
+    Rel(acme, challenge, "validate identifier")
+    Rel(acme, pki, "issue cert for role internal")
+    Rel(challenge, dns, "dns-01 TXT lookup")
+    Rel(challenge, caddy, "http-01 fetch :80")
+    Rel(pki, extkeys, "resolve picohsm:pki-intermediate")
+    Rel(extkeys, plugin, "CKM_ECDSA sign (grant pki/)")
+    Rel(seal, plugin, "CKM_RSA_PKCS_OAEP decrypt")
+    Rel(plugin, opensc, "PKCS#11 API")
+    Rel(opensc, hsm, "CCID APDUs over USB")
+    Rel(seal, storage, "read encrypted root key")
+    Rel(pki, storage, "certs, CRL, issuer metadata")
+    Rel(api, storage, "barrier-encrypted reads/writes")
+```
+
+
+
+| Component                         | Description                                                                                                         | Interacts with                                                                                                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API listener                      | TLS :8200 front door: REST API, ACME endpoint routes, CLI login                                                     | ← Caddy / certbot: ACME over HTTPS. <br>← Operator: `bao` CLI. → ACME server: routes `/v1/pki/roles/internal/acme/*`. <br>→ PKI engine: `pki/issue`, `sign`, `revoke`. <br>→ Raft storage: barrier-encrypted reads/writes |
+| ACME server                       | Implements RFC 8555 for the mount: directory, accounts + EAB, orders, finalize                                      | ← API listener: dispatched ACME requests. <br>→ Challenge engine: validate requested identifier. <br>→ PKI engine: issue certificate for the order's role                                                                 |
+| Challenge engine                  | Performs identifier validation over http-01, dns-01 or tls-alpn-01 (dns-01 uses configured resolver)                | ← ACME server: start validation. <br>→ Internal DNS: dns-01 TXT lookup. <br>→ Caddy: http-01 fetch on :80 (or tls-alpn on :443). <br>→ Internal DNS for resolving the target                                              |
+| PKI secrets engine                | Manages issuers, roles, certificate store, CRL/OCSP; signs with the external issuer                                 | ← API listener: manual issue/sign. <br>← ACME server: issue for role. <br>→ External Keys registry: resolve `picohsm:pki-intermediate`. → Raft storage: certs, CRL, issuer metadata                                       |
+| External Keys registry            | `sys/external-keys`: maps config → key reference and mount grants                                                   | ← PKI engine: key lookup + grant check (`pki/`). <br>→ kms-pkcs11 plugin: key operations (CKM_ECDSA sign)                                                                                                                 |
+| Seal manager (pkcs11)             | Auto-unseal at startup: sends the encrypted root key to the HSM for RSA-OAEP decrypt; runs the periodic seal canary | → kms-pkcs11 plugin: CKM_RSA_PKCS_OAEP decrypt. <br>→ Raft storage: reads encrypted root key                                                                                                                              |
+| Raft storage layer                | Barrier-encrypted key-value layer under everything                                                                  | ← API listener, PKI engine, seal manager: reads/writes                                                                                                                                                                    |
+| kms-pkcs11 plugin                 | Plugin process: PKCS#11 client for seal and external keys                                                           | ← Seal manager / External Keys registry: operation requests. <br>→ OpenSC + pcscd: PKCS#11 calls                                                                                                                          |
+| OpenSC + pcscd                    | PKCS#11 module + PC/SC daemon; CCID transport                                                                       | ← kms-pkcs11 plugin: PKCS#11 API. <br>→ Pico HSM: USB CCID APDUs                                                                                                                                                          |
+| Pico HSM (container ext.)         | Holds `bao-seal` (RSA-4096, OAEP decrypt) and `bao-pki-intermediate` (P-384, ECDSA sign), under MKEK/DKEK           | ← OpenSC + pcscd: APDUs. Never exports the private keys                                                                                                                                                                   |
+| Caddy (external system)           | ACME client + TLS terminator                                                                                        | → API listener: ACME requests. <br>← Challenge engine: validation fetch. <br>→ Service clients: HTTPS                                                                                                                     |
+| certbot (external system)         | ACME client + timer                                                                                                 | → API listener: ACME requests. <br>← Challenge engine: validation fetch                                                                                                                                                   |
+| Internal DNS (external system)    | Resolver 10.0.25.1:53                                                                                               | ← Challenge engine: dns-01 TXT lookups                                                                                                                                                                                    |
+| Offline root CA (external system) | Root trust anchor                                                                                                   | ← Operator: signs intermediate CSR; clients verify leaf chains against it                                                                                                                                                 |
 
 # Implementation
 
@@ -108,25 +292,25 @@ flowchart TD
 ## PicoHSM
 The Pico2 has several different hardware revisions, starting at A1. All of them work, I mean, the Pico 1 works as well, but the Pico 2 A4 is the minimum for anything secure. A2/A3 carry erratum RP2350-E24 (secure-boot signature bypass by a physical attacker) and A2 adds BOOTSEL glitch errata. You can find the current revision with `picotool`:
 ```
-picotool info -a | grep -i revision
+$ picotool info -a | grep -i revision
 ```
 
 Accept the risks of an old revision like I have, or make sure you have an A4. I will not cover Secure Boot & Lock here, because that is exploitable on my revision and I didn't implement it.
 
 Connect the Pico while holding the `bootsel` button, put the appropriate firmware on it, disconnect the Pico and connect it again. Double check it's recognised:
 ```
-> lsusb -d 2e8a:10fd
+$ lsusb -d 2e8a:10fd
 Bus 003 Device 003: ID 2e8a:10fd Pol Henarejos Pico Key
 ```
 
 ##  Prerequisites
 My host is a Debian LXC container. Install all prerequisites:
 ```
-sudo apt install -y opensc pcscd pcsc-tools libccid
+$ sudo apt install -y opensc pcscd pcsc-tools libccid
 ```
 `pkcs11-tool` flags are `-L` (slots), `-T` (token slots), `-M` (mechanisms), `-O` (objects).  `pkcs11-tool -L` should show your Pico HSM, giving you this kind of output:
 ```
-> pkcs11-tool -L
+$ pkcs11-tool -L
 Available slots:
 Slot 0 (0x0): PicoKey [Pico Key CCID Interface] (2C1E0B638388FB99) 00 00
   token label        : Pico-HSM (UserPIN)
@@ -169,7 +353,7 @@ It's important to first create the DKEK share so that any key generated subseque
 
 ```
 # Create the share file (uses the card RNG, prompts for a passphrase >10 chars)
-sc-hsm-tool --create-dkek-share dkek-share-1.pbe
+$ sc-hsm-tool --create-dkek-share dkek-share-1.pbe
 ```
 
 Initialise the HSM with 1 share, import it and login to flush the pending saves:
@@ -179,13 +363,13 @@ Initialise the HSM with 1 share, import it and login to flush the pending saves:
 
 ```
 # Initialise, telling the device to expect 1 share
-sc-hsm-tool --initialize --so-pin <so-pin> --pin <pin> --dkek-shares 1
+$ sc-hsm-tool --initialize --so-pin <so-pin> --pin <pin> --dkek-shares 1
 
 # Import the share
-sc-hsm-tool --import-dkek-share dkek-share-1.pbe
+$ sc-hsm-tool --import-dkek-share dkek-share-1.pbe
 
 # Flush the pending save with a PIN login
-pkcs11-tool --login --pin '<pin>' -O
+$ pkcs11-tool --login --pin '<pin>' -O
 ```
 
 
@@ -196,39 +380,39 @@ pkcs11-tool --login --pin '<pin>' -O
 Export a key by wrapping it
 
 ```
-pkcs11-tool --login --pin '<pin>' --keypairgen --key-type EC:prime256v1 --id 11 --label dkek-test
+$ pkcs11-tool --login --pin '<pin>' --keypairgen --key-type EC:prime256v1 --id 11 --label dkek-test
 
-pkcs15-tool -D --pin '<pin>' 2>/dev/null | grep -A14 dkek-test 
+$ pkcs15-tool -D --pin '<pin>' 2>/dev/null | grep -A14 dkek-test 
 
-sc-hsm-tool --wrap-key dkek-test.wrapped --key-reference <N> --pin '<pin>'
+$ sc-hsm-tool --wrap-key dkek-test.wrapped --key-reference <N> --pin '<pin>'
 ```
 
 ### Generating the necessary keys
 
 I made my seal key a 4096-bit RSA key with label `bao-seal` and id `0x20`:
 ```
-pkcs11-tool --login --pin '<pin>' --keypairgen --key-type rsa:4096 --label bao-seal --id 0x20
+$ pkcs11-tool --login --pin '<pin>' --keypairgen --key-type rsa:4096 --label bao-seal --id 0x20
 ```
 Generating big keys takes a while on the Pico. According to documentation it was going to take ~1000 seconds, for me it was more like 3 minutes.
 
 If you're generating anyway, also generate an intermediate key for your CA (521-bit EC, `0x30`, `bao-pki-intermediate` label):
 ```
-pkcs11-tool --module ... --login --pin '<pin>' --keypairgen --key-type EC:secp521r1 --label bao-pki-intermediate --id 0x30
+$ pkcs11-tool --module ... --login --pin '<pin>' --keypairgen --key-type EC:secp521r1 --label bao-pki-intermediate --id 0x30
 ```
 EC keys generate MUCH quicker than the 4096-bit RSA key, which shouldn't surprise.
 ### Some PIN-related notes
 
 To rotate a PIN when you know the original:
 ```
-pkcs11-tool --login --pin '<old>' --change-pin --new-pin '<new>'
+$ pkcs11-tool --login --pin '<old>' --change-pin --new-pin '<new>'
 ```
 To rotate the PIN when you only know the SO-PIN:
 ```
-pkcs11-tool --login --login-type so --so-pin '<old>' --change-pin --new-pin '<16-hex>'
+$ pkcs11-tool --login --login-type so --so-pin '<old>' --change-pin --new-pin '<16-hex>'
 ```
 To unblock after having entered the PIN incorrectly a bunch of times:
 ```
-pkcs11-tool --login --login-type so --so-pin '<so>' --init-pin --new-pin '<new>'
+$ pkcs11-tool --login --login-type so --so-pin '<so>' --init-pin --new-pin '<new>'
 ```
 
 ## Configuring OpenBao for the HSM
@@ -281,8 +465,8 @@ seal "pkcs11" {
 Now let's set up a vault. I tried migrating the old one, but to be honest it was empty anyway and it didn't work in one go with `-migrate`, so I just deleted the old data and re-initialised.  This sets it u pwith 5 Shamir Shared Secret unseal keys as fallback, unseal threshold is 3. It also gives you a root token. Store them somewhere and move on, you shouldn't need them unless something goes horribly wrong.
 
 ```
-bao operator init
-bao status
+$ bao operator init
+$ bao status
 ```
 
 Restart OpenBao with `systemctl restart openbao` and check with `bao status` that it is automatically unsealed. Should be and we can move on to setting up PKI.
@@ -290,21 +474,21 @@ Restart OpenBao with `systemctl restart openbao` and check with `bao status` tha
 
 First configure OpenBao to recognise the PicoHSM and the intermediate CA we made before:
 ```
-bao write sys/external-keys/configs/picohsm plugin=pkcs11 lib=opensc token_label=Pico-HSM pin='<pin>'
+$ bao write sys/external-keys/configs/picohsm plugin=pkcs11 lib=opensc token_label=Pico-HSM pin='<pin>'
 
-bao write sys/external-keys/configs/picohsm/keys/pki-intermediate label=bao-pki-intermediate
+$ bao write sys/external-keys/configs/picohsm/keys/pki-intermediate label=bao-pki-intermediate
 ```
 
 Then create a grant to be able to use the key and enable the PKI secret engine at the `pki/` path.
 ```
-bao write -force sys/external-keys/configs/picohsm/keys/pki-intermediate/grants/pki
+$ bao write -force sys/external-keys/configs/picohsm/keys/pki-intermediate/grants/pki
 
-bao secrets enable -path=pki pki
+$ bao secrets enable -path=pki pki
 ```
 
 Now let's get that intermediate signed by my Smallstep root certificate. First export it to a CSR:
 ```
-bao write -field=csr pki/intermediate/generate/kms \
+$ bao write -field=csr pki/intermediate/generate/kms \
   external_key_ref=picohsm:pki-intermediate \
   'common_name=Smallstep Vault Intermediate CA' > /tmp/intermediate.csr
 ```
@@ -314,7 +498,7 @@ Sign the CSR. Note that the two variables `$CAPASSWORDFILE` and `$STEPPATH` need
 > [!NOTE]  What if you don't use Step?
 > Doesn't matter, sign it with your own tooling. As long as you get the signed CA, the rest of the steps are exactly the same. 
 ```
-step certificate sign --profile intermediate-ca --omit-cn-san \
+$ step certificate sign --profile intermediate-ca --omit-cn-san \
   --password-file $CAPASSWORDFILE \
   /tmp/intermediate.csr \
   $STEPPATH/.step/certs/root_ca.crt \
@@ -324,24 +508,24 @@ step certificate sign --profile intermediate-ca --omit-cn-san \
 
 Now let's verify it's an intermediate of the root:
 ```
-openssl verify -CAfile /home/smallstep/.step/certs/root_ca.crt /tmp/intermediate_ca.crt
+$ openssl verify -CAfile /home/smallstep/.step/certs/root_ca.crt /tmp/intermediate_ca.crt
 ```
 Import it as a signed certificate and list the issuers:
 ```
-bao write pki/intermediate/set-signed certificate=@/tmp/intermediate_ca.crt
-bao list pki/issuers
+$ bao write pki/intermediate/set-signed certificate=@/tmp/intermediate_ca.crt
+$ bao list pki/issuers
 ```
 
 Finally do a final check on whether the intermediate in the Vault really matches the one before import:
 ```
 # note: pki/ca is DER; use the JSON endpoint
-bao read -field=certificate pki/cert/ca > /tmp/bao_ca.crt
-diff <(openssl x509 -in /tmp/bao_ca.crt) <(openssl x509 -in /tmp/intermediate_ca.crt) && echo MATCH
+$ bao read -field=certificate pki/cert/ca > /tmp/bao_ca.crt
+$ diff <(openssl x509 -in /tmp/bao_ca.crt) <(openssl x509 -in /tmp/intermediate_ca.crt) && echo MATCH
 ```
 
 Now let's set some URLs, not mandatory, but helps find the CRL and such. `$HOSTNAME` needs to be replaced:
 ```
-bao write pki/config/urls \
+$ bao write pki/config/urls \
   issuing_certificates="https://$HOSTNAME:8200/v1/pki/cert/ca" \
   crl_distribution_points="https://$HOSTNAME:8200/v1/pki/crl" \
   ocsp_servers="https://$HOSTNAME:8200/v1/pki/ocsp"
@@ -349,7 +533,7 @@ bao write pki/config/urls \
 
 And finally let's modify the role so we can actually issue certificates. Change `$TLD` as necessary:
 ```
-bao write pki/roles/internal \
+$ bao write pki/roles/internal \
   allowed_domains='$TLD' allow_subdomains=true allow_bare_domains=true \
   allow_wildcard_certificates=true key_type=any no_store=false \
   max_ttl=2160h key_usage='DigitalSignature,KeyEncipherment' ext_key_usage='ServerAuth'
@@ -360,22 +544,22 @@ bao write pki/roles/internal \
 
 Now do a full test run:
 ```
-bao write -format=json pki/issue/internal common_name=test.$TLD ttl=24h > /tmp/issued.json
+$ bao write -format=json pki/issue/internal common_name=test.$TLD ttl=24h > /tmp/issued.json
 
-jq -r '.data.certificate' /tmp/issued.json > /tmp/test.crt
+$ jq -r '.data.certificate' /tmp/issued.json > /tmp/test.crt
 
-jq -r '.data.issuing_ca' /tmp/issued.json > /tmp/issuing.crt
+$ jq -r '.data.issuing_ca' /tmp/issued.json > /tmp/issuing.crt
 
-openssl verify -CAfile $STEPPATH/.step/certs/root_ca.crt -untrusted /tmp/issuing.crt /tmp/test.crt
+$ openssl verify -CAfile $STEPPATH/.step/certs/root_ca.crt -untrusted /tmp/issuing.crt /tmp/test.crt
 ```
 
 ## Configuring OpenBao for ACME
 
 As usual, replace `$HOSTNAME` with your hostname / URL for your vault. `$RESOLVER` should point to your internal DNS resolver or the resolver capable for resolving this domain you're issuing certificates for. First set the cluster path and enable ACME:
 ```
-bao write pki/config/cluster path='https://$HOSTNAME:8200/v1/pki'
+$ bao write pki/config/cluster path='https://$HOSTNAME:8200/v1/pki'
 
-bao write pki/config/acme enabled=true \
+$ bao write pki/config/acme enabled=true \
   default_directory_policy='role:internal' \
   eab_policy='new-account-required' \
   dns_resolver='$RESOLVER:53'
@@ -383,7 +567,7 @@ bao write pki/config/acme enabled=true \
 ```
 Then set some required headers:
 ```
-bao secrets tune \
+$ bao secrets tune \
   -allowed-response-headers=Location \
   -allowed-response-headers=Replay-Nonce \
   -allowed-response-headers=Link pki/
@@ -391,7 +575,7 @@ bao secrets tune \
 
 Finally test it, you might need to add `-k` to `curl` because you probably don't have a valid certificate on Vault yet:
 ```
-curl -s https://$HOSTNAME:8200/v1/pki/roles/internal/acme/directory | jq .
+$ curl -s https://$HOSTNAME:8200/v1/pki/roles/internal/acme/directory | jq .
 ```
 
 ## Automatically renew the OpenBao Certificate
@@ -402,12 +586,12 @@ curl -s https://$HOSTNAME:8200/v1/pki/roles/internal/acme/directory | jq .
 
 First issue an EAB, which you can use for configuring `certbot`:
 ```
-bao write -f pki/roles/internal/acme/new-eab     # id → --eab-kid, key → --eab-hmac-key
+$ bao write -f pki/roles/internal/acme/new-eab     # id → --eab-kid, key → --eab-hmac-key
 ```
 
 Then configure `certbot` to request a certificate for `$HOSTNAME`:
 ```
-certbot certonly --standalone --cert-name $HOSTNAME \
+$ certbot certonly --standalone --cert-name $HOSTNAME \
   --server https://$HOSTNAME:8200/v1/pki/roles/internal/acme/directory \
   --eab-kid '<id>' --eab-hmac-key '<key>' -d $HOSTNAME
 ```
@@ -423,7 +607,7 @@ systemctl restart openbao
 
 Let's verify:
 ```
-certbot renew --cert-name $HOSTNAME --force-renewal && bao status
+$ certbot renew --cert-name $HOSTNAME --force-renewal && bao status
 ```
 
 OpenBao should've automatically restarted
@@ -431,7 +615,7 @@ OpenBao should've automatically restarted
 
 Get a new EAB first:
 ```
-bao write -f pki/roles/internal/acme/new-eab     # id → --eab-kid, key → --eab-hmac-key
+$ bao write -f pki/roles/internal/acme/new-eab     # id → --eab-kid, key → --eab-hmac-key
 ```
 
 Use the details to create a re-usable piece of config in Caddy:
@@ -462,4 +646,5 @@ Then you're done. Low budget PKI with automatic certificate renewal backed by a 
 - I'd like this to have a bit of redundancy. HSMs like this are inherent SPOFs, so maybe export the keys and al key data and put it on a second Pico 2?
 - OpenBao itself is also a SPOF, since the Pico2 is connected over USB. I can maybe duplicate the Pico2 and add it to a second node?
 - Maybe do something with `usbip`? I've never really liked that though.
-- Upgrade to the `A4` revision
+- Upgrade hardware to the `A4` revision
+- Improve article prose, diagrams, etc.
