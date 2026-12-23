@@ -61,6 +61,21 @@ plugins:
     enabled: false
   - source: "@quartz-community/reader-mode"
     enabled: false
+
+  # Breadcrumbs: above the article on desktop; in the mobile top bar, next to
+  # the search icons and the hamburger explorer toggle.
+  - source: "@quartz-community/breadcrumbs"
+    enabled: true
+    layout:
+      condition: not-index
+      display: desktop-only
+  - source: "@quartz-community/breadcrumbs"
+    enabled: true
+    layout:
+      position: left
+      priority: 40 # between the toolbar group (35) and the explorer (50)
+      display: mobile-only
+      condition: not-index
   # Darkmode: must stay ENABLED — it sets the `saved-theme` body attribute the
   # theme CSS scopes its rules by. With @quartz-themes/core mode: dark the
   # toggle button itself is hidden.
