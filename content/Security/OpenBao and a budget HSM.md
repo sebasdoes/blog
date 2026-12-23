@@ -8,7 +8,9 @@ tags:
   - openbao
   - pki
 draft: false
-aliases: [posts/openbao-and-a-budget-hsm]
+aliases:
+  - posts/security/openbao-and-a-budget-hsm
+  - posts/openbao-and-a-budget-hsm
 ---
 # Introduction 
 I have a homelab with my own PKI based on Smallstep's [`step-ca`](https://smallstep.com/docs/step-ca/). I mainly wanted a low-effort CA that I could use an ACME endpoint with and this has served me well for a couple of years now.  I also deployed OpenBao at some point, having experience with Hashicorp Vault has spoilt me for a nice secrets management platform and OpenBao is the open alternative to Vault. To be honest, I barely use it and it's remained sealed for most of its runtime. Unsealing is a pain when everything automatically updates.
