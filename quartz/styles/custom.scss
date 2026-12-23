@@ -59,8 +59,16 @@
 @media (max-width: 800px) {
   .sidebar.left .search-button {
     width: auto;
-    padding: 0 0.5rem;
+    padding: 0.25rem;
     font-size: 0;
+    border: none;
+    background-color: transparent;
+
+    // Match the lucide hamburger icon size (24px)
+    > svg {
+      width: 24px;
+      height: 24px;
+    }
 
     & > p {
       display: none;
