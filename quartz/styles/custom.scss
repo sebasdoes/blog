@@ -89,6 +89,13 @@
   .sidebar.left {
     padding: 0.75rem 0 !important; // overrides base.scss (id-selector rule)
   }
+
+  // The lucide glyphs are drawn with ~4px inner padding (lines at x=4..20 of a
+  // 24px box) — pull the hamburger left so its visible strokes align with the
+  // article text edge.
+  .sidebar.left .mobile-explorer {
+    margin-left: -4px;
+  }
 }
 
 // The rest of the file is the earlier layout experiment, kept commented for
