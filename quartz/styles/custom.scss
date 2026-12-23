@@ -64,11 +64,11 @@
     border: none;
     background-color: transparent;
 
-    // Match the hamburger's visual weight — this icon's viewBox is 19.9,
-    // so 24px renders it visually larger than the 24px lucide-menu.
+    // This icon's viewBox is 19.9 vs the hamburger's 24 — 18px balances
+    // stroke weight and footprint against the 24px lucide-menu.
     > svg {
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
     }
 
     & > p {
