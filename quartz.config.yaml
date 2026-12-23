@@ -38,11 +38,6 @@ plugins:
     enabled: false
   - source: "@quartz-community/explorer"
     enabled: true # hamburger drawer on mobile, collapsible tree on desktop
-    options:
-      # index.md is the tree ROOT and never renders as a list item, so inject a
-      # Home entry: the mapFn hook accepts function source as a string and the
-      # client evals it (unshift a file-shaped node into the root trie).
-      mapFn: "(node) => { if (node.slugSegments.length === 0) node.children.unshift({ isFolder: false, children: [], slugSegments: ['home'], data: { slug: 'index', title: 'Home', filePath: 'content/index.md' }, displayNameOverride: 'Home' }); return node; }"
   # Properties panel starts folded (per-note override: quartz-properties-collapse)
   - source: "@quartz-community/note-properties"
     enabled: true
