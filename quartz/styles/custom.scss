@@ -64,10 +64,11 @@
     border: none;
     background-color: transparent;
 
-    // Match the lucide hamburger icon size (24px)
+    // Match the hamburger's visual weight — this icon's viewBox is 19.9,
+    // so 24px renders it visually larger than the 24px lucide-menu.
     > svg {
-      width: 24px;
-      height: 24px;
+      width: 20px;
+      height: 20px;
     }
 
     & > p {
