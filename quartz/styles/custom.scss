@@ -1,42 +1,63 @@
 // custom.scss — the Quartz GitHub Action copies this over Quartz's own
 // custom stylesheet before building; it layers above quartz-base styles.
 
-// Minimal left sidebar: site title, explorer, graph, backlinks and reader-mode
-// are disabled in quartz.config.yaml, so the left column holds only the
-// toolbar (search, dark mode — toggle hidden — stacked vertically on wider
-// screens) and, on the home page, the recent-posts list. The column is fixed
-// at 15rem so the search bar and list have room.
-// .page {
-//   & > #quartz-body {
-//     // Breakpoints mirror Quartz's defaults: mobile <= 800px, tablet <= 1200px.
-//     // Desktop: narrow icon rail | content | default right column (TOC).
-//     @media (min-width: 1200px) {
-//       grid-template-columns: 15rem auto 320px;
-//     }
-//     @media (min-width: 800px) and (max-width: 1199.98px) {
-//       grid-template-columns: 15rem minmax(0, 1fr);
-//     }
-//   }
-// 
-//   & .sidebar.left {
-//     padding: 2rem 0.75rem;
-// 
-//     @media (min-width: 800px) {
-//       // Stack the toolbar vertically instead of the default flex row
-//       // (row layout is kept on mobile, where the sidebar is a top bar).
-//       & .flex-component {
-//         flex-direction: column !important;
-//         flex-wrap: nowrap !important;
-//       }
-// 
-//       // The search component's group style sets flex-grow: 1 — in the vertical
-//       // stack that would stretch its wrapper to fill leftover space. Pin to
-//       // natural height, but stretch to the full rail width.
-//       & .flex-component > * {
-//         flex-grow: 0 !important;
-//         align-self: stretch !important;
-//         justify-self: stretch !important;
-//       }
-//     }
-//   }
-// }
+// Repo-local fonts (OFL-licensed woff2 from Fontsource, latin subset, served
+// from /static/fonts/). The stylesheet itself lives at the site root, so the
+// relative URLs resolve to /blog/static/fonts/… on GitHub Pages.
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("static/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("static/fonts/atkinson-hyperlegible-next-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("static/fonts/atkinson-hyperlegible-next-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("static/fonts/atkinson-hyperlegible-next-latin-700-italic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("static/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("static/fonts/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("static/fonts/ibm-plex-mono-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+// The rest of the file is the earlier layout experiment, kept commented for
+// reference — layout is Quartz defaults now.
+.page {
+  & .sidebar.left {
+    padding: 2rem 0.75rem;
+  }
+}

@@ -6,6 +6,18 @@ configuration:
   enableSPA: true
   enablePopovers: true
   locale: en-US
+  # Fonts: Atkinson Hyperlegible Next (repo-local woff2 in quartz/static/fonts/,
+  # loaded via @font-face in custom.scss). fontOrigin: local = Quartz loads
+  # nothing; useThemeFonts: false = the Catppuccin theme does not impose its
+  # own fonts.
+  theme:
+    typography:
+      header: Atkinson Hyperlegible Next
+      body: Atkinson Hyperlegible Next
+      code: IBM Plex Mono
+  fonts:
+    fontOrigin: local
+    useThemeFonts: false
   # Used for the sitemap and the RSS feed. No protocol, no slashes around it.
   baseUrl: sebasdoes.github.io/blog
   ignorePatterns:
@@ -27,6 +39,7 @@ plugins:
     options:
       theme: Catppuccin
       mode: dark
+      themeFonts: false # fonts come from theme.typography + repo-local files
 
   # Hyper-minimal layout: no graph, no backlinks, no sidebar site title,
   # no reader mode; recent posts only on the desktop home page.
