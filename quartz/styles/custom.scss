@@ -54,6 +54,27 @@
   font-display: swap;
 }
 
+// Mobile: search is an icon button in the top bar, like the other toolbar
+// icons (the label "Search" off, padding tightened).
+@media (max-width: 800px) {
+  .sidebar.left .search-button {
+    width: auto;
+    padding: 0 0.5rem;
+    font-size: 0;
+
+    & > p {
+      display: none;
+    }
+  }
+
+  // The search component's group style sets flex-grow: 1 on its wrapper —
+  // stretch that to fill leftover mobile-row space, leaving dead air after
+  // the icon. Pin to natural width.
+  .sidebar.left .flex-component > * {
+    flex-grow: 0 !important;
+  }
+}
+
 // The rest of the file is the earlier layout experiment, kept commented for
 // reference — layout is Quartz defaults now.
 .page {
