@@ -1,7 +1,7 @@
 extends: default
 
 configuration:
-  pageTitle: Blog
+  pageTitle: sebasdoes
   pageTitleSuffix: ""
   enableSPA: true
   enablePopovers: true
@@ -41,14 +41,18 @@ plugins:
       mode: dark
       themeFonts: false # fonts come from theme.typography + repo-local files
 
-  # Hyper-minimal layout: no graph, no backlinks, no sidebar site title,
-  # no reader mode; recent posts only on the desktop home page.
+  # Layout: no graph, no backlinks, no reader mode; recent posts only on the
+  # desktop home page; site name (home link) sits next to the search icon.
   - source: "@quartz-community/graph"
     enabled: false
   - source: "@quartz-community/backlinks"
     enabled: false
+  # Site name (home link) in the left column, right after the search toolbar.
   - source: "@quartz-community/page-title"
-    enabled: false
+    enabled: true
+    layout:
+      position: left
+      priority: 40 # between the toolbar group (35) and the explorer (50)
   - source: "@quartz-community/explorer"
     enabled: true # hamburger drawer on mobile, collapsible tree on desktop
     options:
