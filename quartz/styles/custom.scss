@@ -57,6 +57,15 @@
 // Mobile: search is an icon button in the top bar, like the other toolbar
 // icons (the label "Search" off, padding tightened).
 @media (max-width: 800px) {
+  // The 28px serif-ish title sits low in its line box — shrink to icon-row
+  // scale, single line-height, so it visually centers with the icons.
+  .sidebar.left h2.page-title,
+  .sidebar.left h2.page-title a {
+    font-size: 1.15rem;
+    line-height: 1.15rem;
+    margin: 0;
+  }
+
   .sidebar.left .search-button {
     width: auto;
     padding: 0.25rem;
