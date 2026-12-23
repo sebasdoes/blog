@@ -29,7 +29,7 @@ plugins:
       mode: dark
 
   # Hyper-minimal layout: no graph, no backlinks, no sidebar site title,
-  # no explorer, no reader mode; recent posts only on the desktop home page.
+  # no reader mode; recent posts only on the desktop home page.
   - source: "@quartz-community/graph"
     enabled: false
   - source: "@quartz-community/backlinks"
@@ -37,7 +37,12 @@ plugins:
   - source: "@quartz-community/page-title"
     enabled: false
   - source: "@quartz-community/explorer"
-    enabled: false
+    enabled: true # hamburger drawer on mobile, collapsible tree on desktop
+  # Properties panel starts folded (per-note override: quartz-properties-collapse)
+  - source: "@quartz-community/note-properties"
+    enabled: true
+    options:
+      collapsed: true
   - source: "@quartz-community/recent-notes"
     enabled: true
     options:

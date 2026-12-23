@@ -1,6 +1,9 @@
 # Obsidian settings are tracked in git (vault settings sync), but the
 # .obsidian folder stays excluded from the published site — see
 # ignorePatterns in quartz.config.yaml (Quartz skips it anyway).
+# workspace.json churns on every edit (open tabs, panes, cursor positions) —
+# settings are synced, this file is not.
+.obsidian/workspace.json
 .quartz-cache/
 .DS_Store
 node_modules/
