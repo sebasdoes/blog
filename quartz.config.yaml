@@ -61,6 +61,8 @@ plugins:
     enabled: false
   - source: "@quartz-community/reader-mode"
     enabled: false
+  - source: "@quartz-community/breadcrumbs"
+    enabled: false
   # Darkmode: must stay ENABLED — it sets the `saved-theme` body attribute the
   # theme CSS scopes its rules by. With @quartz-themes/core mode: dark the
   # toggle button itself is hidden.
