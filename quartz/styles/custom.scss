@@ -81,6 +81,11 @@
   .sidebar.left .flex-component > * {
     flex-grow: 0 !important;
   }
+
+  // The mobile top bar needs no 2rem of headroom — keep the header slim.
+  .sidebar.left {
+    padding: 0.75rem !important; // overrides base.scss (id-selector rule)
+  }
 }
 
 // The rest of the file is the earlier layout experiment, kept commented for
