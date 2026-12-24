@@ -4,8 +4,8 @@
     "quartz-plantuml-svg": {
       "source": "github:sebasdoes/quartz-plantuml-svg",
       "resolved": "https://github.com/sebasdoes/quartz-plantuml-svg.git",
-      "commit": "b0faf15f7db6c0a5f5a5ed9be2756a4c69383add",
-      "installedAt": "2026-12-24T09:26:01.937Z"
+      "commit": "e572b694321372b7ff961d025a3876b785eb432f",
+      "installedAt": "2026-12-24T09:37:34.574Z"
     }
   }
 }
