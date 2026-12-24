@@ -57,6 +57,15 @@
 // Mobile: search is an icon button in the top bar, like the other toolbar
 // icons (the label "Search" off, padding tightened).
 @media (max-width: 800px) {
+  // Hamburger + search icons flush with the screen edge; the drawn glyphs
+  // stay aligned with the article text (glyph strokes are 4px inside their
+  // 24px svg boxes, so the button starts at the edge with compensating
+  // padding).
+  .sidebar.left .mobile-explorer {
+    margin-left: -16px;
+    padding-left: 12px;
+  }
+
   // The 28px serif-ish title sits low in its line box — shrink to icon-row
   // scale, single line-height, so it visually centers with the icons.
   .sidebar.left h2.page-title,
@@ -99,18 +108,7 @@
     padding: 0.75rem 0 !important; // overrides base.scss (id-selector rule)
   }
 
-  // The lucide glyphs are drawn with ~4px inner padding (lines at x=4..20 of a
-  // 24px box) — pull the hamburger left so its visible strokes align with the
-  // article text edge.
-  .sidebar.left .mobile-explorer {
-    margin-left: -4px;
   }
-}
 
-// The rest of the file is the earlier layout experiment, kept commented for
-// reference — layout is Quartz defaults now.
-.page {
-  & .sidebar.left {
-    padding: 2rem 0.75rem;
-  }
-}
+// The rest of the earlier layout experiment block is kept commented above
+// for reference — the sidebar now uses Quartz's default padding.

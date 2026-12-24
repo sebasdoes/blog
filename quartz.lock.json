@@ -4,8 +4,14 @@
     "quartz-plantuml-svg": {
       "source": "github:sebasdoes/quartz-plantuml-svg",
       "resolved": "https://github.com/sebasdoes/quartz-plantuml-svg.git",
-      "commit": "97c1e236dd75ad10b68b8e1f62b9197a0ccdfb1c",
-      "installedAt": "2026-12-24T09:42:48.560Z"
+      "commit": "1b56f391494abca18300bc558ed5fe864a3f89d9",
+      "installedAt": "2026-12-24T19:07:12.235Z"
+    },
+    "quartz-tap-preview": {
+      "source": "github:sebasdoes/quartz-tap-preview",
+      "resolved": "https://github.com/sebasdoes/quartz-tap-preview.git",
+      "commit": "ac8aa59f9452d0c934ee6105db529a1beb967566",
+      "installedAt": "2026-12-24T19:07:24.918Z"
     }
   }
 }

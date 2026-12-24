@@ -45,6 +45,14 @@ plugins:
   # desktop home page; site name (home link) sits next to the search icon.
   # PlantUML: inlined SVGs fetched at build time from an in-runner server
   # (see .github/workflows/deploy.yml); monochrome = high-contrast on dark.
+  # Tap previews: on phones, tapping Glossary/* links opens a definition
+  # sheet (quartz-tap-preview); all other links navigate normally.
+  - source: "github:sebasdoes/quartz-tap-preview"
+    enabled: true
+    options:
+      pathPrefixes: ["/glossary/"]
+      openLabel: "Open page"
+      placement: bottom
   - source: "github:sebasdoes/quartz-plantuml-svg"
     enabled: true
     options:
