@@ -61,7 +61,7 @@ package "Pico HSM (RP2350) — keys never leave" as HSM {
   rectangle "DKEK-wrapped key blob\n*.wrapped (offline backup)" as WRAP
 }
 
-package "OpenBao (ca host)" as BAO {
+package "OpenBao (host)" as BAO {
   rectangle "Recovery keys\n5 shares, threshold 3 (offline)" as REC
   rectangle "Root key" as ROOT
   rectangle "Barrier keyring\nAES-GCM" as KEYRING
@@ -117,9 +117,9 @@ System(bao, "OpenBao HSM-backed CA", "Secrets manager + internal PKI/ACME. Auto-
 
 System_Ext(hsm, "Pico HSM", "USB CCID PKCS#11 token (RP2350): MKEK, DKEK, RSA seal key, P-384 CA key")
 System_Ext(caddy, "Caddy reverse proxy", "External system: ACME client for internal sites")
-System_Ext(certbot, "certbot", "ACME client on the ca host (test.lan, ca.lan)")
+System_Ext(certbot, "certbot", "ACME client on the host ()")
 System_Ext(rootca, "Offline step root CA", "Trust anchor; signs the intermediate once")
-System_Ext(dns, "Internal DNS resolver", "10.0.25.1 — used for ACME dns-01 lookups")
+System_Ext(dns, "Internal DNS resolver", "used for ACME dns-01 lookups")
 System_Ext(clients, "Service clients", "Browsers / services trusting the root CA")
 
 Rel(operator, bao, "bao CLI / API", "HTTPS 8200")
@@ -154,11 +154,11 @@ SHOW_LEGEND()
 ```plantuml
 @startuml
 !include <C4/C4_Container>
-title Containers — ca host + HSM
+title Containers — host + HSM
 
 Person(operator, "Operator", "bao CLI, maintenance")
 
-System_Boundary(cahost, "ca host (Debian)") {
+System_Boundary(cahost, "host (Debian)") {
     Container(server, "OpenBao server", "Go binary, .deb", "API :8200, seal/unseal, PKI, ACME, Raft")
     Container(plugin, "kms-pkcs11 plugin", "cgo plugin process v0.4.0", "Loads OpenSC; serves auto-unseal and External Keys")
     Container(pcscd, "pcscd + OpenSC", "pcscd, libccid, opensc-pkcs11.so", "PKCS#11 → PC/SC → CCID")
@@ -169,7 +169,7 @@ Container_Ext(hsm, "Pico HSM", "RP2350, pico-hsm 6.6", "MKEK · DKEK · bao-seal
 System_Ext(caddy, "Caddy", "Reverse proxy + ACME client", "Per-site issuer acme, EAB, trusted_roots")
 System_Ext(certbot, "certbot", "ACME client + systemd timer")
 System_Ext(rootca, "Offline step root CA", "root cert + key, offline")
-System_Ext(dns, "Internal DNS", "10.0.25.1:53")
+System_Ext(dns, "Internal DNS")
 System_Ext(clients, "Service clients", "Trust the step root CA")
 
 Rel(operator, server, "bao CLI / API", "HTTPS 8200")
@@ -222,7 +222,7 @@ Container_Boundary(bao, "OpenBao server") {
     Component(storage, "Raft storage layer", "barrier encryption", "Encrypted KV, cert store, ACME state")
 }
 
-Container_Boundary(host, "ca host") {
+Container_Boundary(host, "host") {
     Component(plugin, "kms-pkcs11 plugin", "openbao-plugin-kms-pkcs11", "PKCS#11 operations: decrypt OAEP, ECDSA sign")
     Component(opensc, "OpenSC + pcscd", "opensc-pkcs11.so, pcscd", "PKCS#11 → PC/SC → CCID")
 }
@@ -230,7 +230,7 @@ Container_Boundary(host, "ca host") {
 Container_Ext(hsm, "Pico HSM", "RP2350", "bao-seal (RSA-4096) · bao-pki-intermediate (P-384)")
 System_Ext(caddy, "Caddy", "ACME client")
 System_Ext(certbot, "certbot", "ACME client")
-System_Ext(dns, "Internal DNS", "10.0.25.1:53")
+System_Ext(dns, "Internal DNS")
 System_Ext(rootca, "Offline root CA", "Signed the intermediate cert once")
 
 SHOW_LEGEND()
@@ -256,7 +256,7 @@ Component(opensc, "OpenSC + pcscd", "opensc-pkcs11.so, pcscd", "PKCS#11 → PC/S
 Container_Ext(hsm, "Pico HSM", "RP2350", "bao-seal · bao-pki-intermediate")
 System_Ext(caddy, "Caddy", "ACME client")
 System_Ext(certbot, "certbot", "ACME client")
-System_Ext(dns, "Internal DNS", "10.0.25.1:53")
+System_Ext(dns, "Internal DNS")
 System_Ext(rootca, "Offline root CA", "Signed intermediate once")
 
 Rel(caddy, api, "ACME over HTTPS + EAB")

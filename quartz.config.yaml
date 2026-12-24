@@ -54,6 +54,7 @@ plugins:
         skinparam backgroundColor transparent
         skinparam monochrome reverse
         skinparam shadowing false
+        left to right direction
   - source: "@quartz-community/graph"
     enabled: false
   - source: "@quartz-community/backlinks"
