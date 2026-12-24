@@ -43,6 +43,17 @@ plugins:
 
   # Layout: no graph, no backlinks, no reader mode; recent posts only on the
   # desktop home page; site name (home link) sits next to the search icon.
+  # PlantUML: inlined SVGs fetched at build time from an in-runner server
+  # (see .github/workflows/deploy.yml); monochrome = high-contrast on dark.
+  - source: "github:sebasdoes/quartz-plantuml-svg"
+    enabled: true
+    options:
+      server: "http://127.0.0.1:8080"
+      format: "svg"
+      preamble: |
+        skinparam backgroundColor transparent
+        skinparam monochrome reverse
+        skinparam shadowing false
   - source: "@quartz-community/graph"
     enabled: false
   - source: "@quartz-community/backlinks"

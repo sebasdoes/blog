@@ -21,6 +21,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # full history, for created/modified dates
+      - name: Start PlantUML renderer (in-runner, sources never leave)
+        run: |
+          docker run -d --name plantuml -p 127.0.0.1:8080:8080 plantuml/plantuml-server:jetty
+          for i in $(seq 1 90); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/plantuml/svg/SoWkIImgAStDuNBAJrBGjLDmpCbCJbMmKiX8pSd9vt98pKi1IW80" || true)
+            if [ "$code" = "200" ]; then echo "PlantUML ready"; exit 0; fi
+            sleep 2
+          done
+          echo "PlantUML did not become ready in time" >&2
+          exit 1
       - uses: quartz-community/action@v1
 
   deploy:
