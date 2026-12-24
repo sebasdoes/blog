@@ -25,7 +25,7 @@ jobs:
         run: |
           docker run -d --name plantuml -p 127.0.0.1:8080:8080 plantuml/plantuml-server:jetty
           for i in $(seq 1 90); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/plantuml/svg/SoWkIImgAStDuNBAJrBGjLDmpCbCJbMmKiX8pSd9vt98pKi1IW80" || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/svg/SoWkIImgAStDuNBAJrBGjLDmpCbCJbMmKiX8pSd9vt98pKi1IW80" || true)
             if [ "$code" = "200" ]; then echo "PlantUML ready"; exit 0; fi
             sleep 2
           done
