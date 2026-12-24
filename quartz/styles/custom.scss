@@ -101,11 +101,14 @@
     flex-grow: 0 !important;
   }
 
-  // The mobile top bar needs no 2rem of headroom — keep the header slim. The
-  // page grid already insets by 1rem, so sidebar side padding must be zero or
-  // the icons land 16px right of the article text.
+  // The mobile top bar needs no 2rem of headroom — keep the header slim.
+  // Bleed the bar across the grid's 1rem page insets so it edge-to-edge
+  // fills the top; inner padding keeps the glyphs aligned with the article
+  // text (search/hamburger surfaces sit slightly under the edge button).
   .sidebar.left {
-    padding: 0.75rem 0 !important; // overrides base.scss (id-selector rule)
+    margin-left: -1rem;
+    margin-right: -1rem;
+    padding: 0.75rem 1rem !important; // overrides base.scss (id-selector rule)
   }
 
   }

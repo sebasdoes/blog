@@ -10,8 +10,8 @@
     "quartz-tap-preview": {
       "source": "github:sebasdoes/quartz-tap-preview",
       "resolved": "https://github.com/sebasdoes/quartz-tap-preview.git",
-      "commit": "9170eb47af2a8f707adeadfe00613f651a8c69dc",
-      "installedAt": "2026-12-24T19:54:53.128Z"
+      "commit": "34dd725cd490220d274e12a383a10b52a01376b9",
+      "installedAt": "2026-12-24T20:00:43.535Z"
     }
   }
 }
