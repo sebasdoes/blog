@@ -61,7 +61,7 @@ package "Pico HSM (RP2350) — keys never leave" as HSM {
   rectangle "DKEK-wrapped key blob\n*.wrapped (offline backup)" as WRAP
 }
 
-package "OpenBao (ca host)" as BAO {
+package "OpenBao (host)" as BAO {
   rectangle "Recovery keys\n5 shares, threshold 3 (offline)" as REC
   rectangle "Root key" as ROOT
   rectangle "Barrier keyring\nAES-GCM" as KEYRING
@@ -117,9 +117,9 @@ System(bao, "OpenBao HSM-backed CA", "Secrets manager + internal PKI/ACME. Auto-
 
 System_Ext(hsm, "Pico HSM", "USB CCID PKCS#11 token (RP2350): MKEK, DKEK, RSA seal key, P-384 CA key")
 System_Ext(caddy, "Caddy reverse proxy", "External system: ACME client for internal sites")
-System_Ext(certbot, "certbot", "ACME client on the ca host (test.lan, ca.lan)")
+System_Ext(certbot, "certbot", "ACME client on the host ()")
 System_Ext(rootca, "Offline step root CA", "Trust anchor; signs the intermediate once")
-System_Ext(dns, "Internal DNS resolver", "10.0.25.1 — used for ACME dns-01 lookups")
+System_Ext(dns, "Internal DNS resolver", "used for ACME dns-01 lookups")
 System_Ext(clients, "Service clients", "Browsers / services trusting the root CA")
 
 Rel(operator, bao, "bao CLI / API", "HTTPS 8200")
@@ -144,9 +144,9 @@ SHOW_LEGEND()
 | OpenBao HSM-backed CA (system in scope) | Secrets manager + internal PKI + ACME server that auto-unseals from, and signs via, the Pico HSM                                    | → Pico HSM: PKCS#11 calls through OpenSC/pcscd over USB CCID (unseal, sign).<br>→ Internal DNS: dns-01 TXT lookups. <br>→ Caddy: http-01/tls-alpn-01 challenge requests. → Offline root CA: one-time intermediate CSR (offline)                           |
 | Pico HSM                                | USB CCID PKCS#11 token on RP2350 (firmware 6.6): holds the MKEK, DKEK, RSA-4096 seal key and P-384 CA key; private keys never leave | ← OpenBao: PKCS#11 decrypt (OAEP) and sign (ECDSA) requests. <br>← Operator: provisioning and maintenance commands                                                                                                                                        |
 | Caddy (external)                        | Reverse proxy for internal sites; acts as an ACME client with per-site issuer, EAB and trusted_roots                                | → OpenBao: ACME directory, new-order, challenge, finalize over HTTPS :8200 with EAB. <br>← OpenBao: challenge validation on :80/:443. <br>→ Service clients: serves HTTPS using the issued leaf                                                           |
-| certbot (external)                      | ACME client + systemd timer on the ca host; also renews the OpenBao listener certificate                                            | → OpenBao: ACME orders over HTTPS :8200 with EAB (account already registered). <br>← OpenBao: http-01 validation of the target host                                                                                                                       |
+| certbot (external)                      | ACME client + systemd timer on the host; also renews the OpenBao listener certificate                                            | → OpenBao: ACME orders over HTTPS :8200 with EAB (account already registered). <br>← OpenBao: http-01 validation of the target host                                                                                                                       |
 | Offline step root CA (external)         | Self-hosted root trust anchor; used only to sign the new intermediate (and to renew it later)                                       | → OpenBao HSM-backed CA: signs the intermediate CSR once, offline. Trust anchor for service clients                                                                                                                                                       |
-| Internal DNS resolver (external)        | Resolver at 10.0.25.1:53 used by the ACME challenge engine for dns-01                                                               | ← OpenBao: TXT lookups for `_acme-challenge.<name>`                                                                                                                                                                                                       |
+| Internal DNS resolver (external)        | Resolver used by the ACME challenge engine for dns-01                                                               | ← OpenBao: TXT lookups for `_acme-challenge.<name>`                                                                                                                                                                                                       |
 | Service clients (external)              | Browsers and services that connect over HTTPS                                                                                       | → Caddy: HTTPS requests; verify leaf certs against the step root CA                                                                                                                                                                                       |
 
 ### Container diagram
@@ -154,11 +154,11 @@ SHOW_LEGEND()
 ```plantuml
 @startuml
 !include <C4/C4_Container>
-title Containers — ca host + HSM
+title Containers — host + HSM
 
 Person(operator, "Operator", "bao CLI, maintenance")
 
-System_Boundary(cahost, "ca host (Debian)") {
+System_Boundary(cahost, "host (Debian)") {
     Container(server, "OpenBao server", "Go binary, .deb", "API :8200, seal/unseal, PKI, ACME, Raft")
     Container(plugin, "kms-pkcs11 plugin", "cgo plugin process v0.4.0", "Loads OpenSC; serves auto-unseal and External Keys")
     Container(pcscd, "pcscd + OpenSC", "pcscd, libccid, opensc-pkcs11.so", "PKCS#11 → PC/SC → CCID")
@@ -169,7 +169,7 @@ Container_Ext(hsm, "Pico HSM", "RP2350, pico-hsm 6.6", "MKEK · DKEK · bao-seal
 System_Ext(caddy, "Caddy", "Reverse proxy + ACME client", "Per-site issuer acme, EAB, trusted_roots")
 System_Ext(certbot, "certbot", "ACME client + systemd timer")
 System_Ext(rootca, "Offline step root CA", "root cert + key, offline")
-System_Ext(dns, "Internal DNS", "10.0.25.1:53")
+System_Ext(dns, "Internal DNS")
 System_Ext(clients, "Service clients", "Trust the step root CA")
 
 Rel(operator, server, "bao CLI / API", "HTTPS 8200")
@@ -198,9 +198,9 @@ SHOW_LEGEND()
 | Raft storage               | Integrated storage (file-backed, barrier-encrypted); holds secrets, cert store, ACME accounts, issue metadata               | ← OpenBao server: all state reads/writes (barrier-encrypted)                                                                                                                                                                        |
 | Pico HSM (container ext.)  | Hardware token: MKEK (encrypted by PIN-derived key, masked by OTP key), DKEK under MKEK, `bao-seal`, `bao-pki-intermediate` | ← pcscd: CCID APDUs. <br>← Operator: provisioning. Produces/consumes nothing else — only encrypted blobs leave it                                                                                                                   |
 | Caddy (external)           | Reverse proxy / ACME client for internal sites                                                                              | → OpenBao server: ACME HTTPS + EAB. <br>← OpenBao server: http-01/tls-alpn-01 validation. <br>→ Service clients: HTTPS                                                                                                              |
-| certbot (external)         | ACME client + systemd timer, on the ca host                                                                                 | → OpenBao server: ACME HTTPS + EAB. <br>← OpenBao server: http-01 validation                                                                                                                                                        |
+| certbot (external)         | ACME client + systemd timer, on the host                                                                                 | → OpenBao server: ACME HTTPS + EAB. <br>← OpenBao server: http-01 validation                                                                                                                                                        |
 | Offline root CA (external) | Root cert + key stored offline                                                                                              | ← Operator: signs intermediate CSR. Trust anchor for clients                                                                                                                                                                        |
-| Internal DNS (external)    | Internal resolver 10.0.25.1:53                                                                                              | ← OpenBao server: dns-01 TXT lookups                                                                                                                                                                                                |
+| Internal DNS (external)    | Internal resolver for dns-01 | ← OpenBao server: dns-01 TXT lookups                                                                                                                                                                                                |
 | Service clients (external) | Consumers of internal HTTPS services                                                                                        | → Caddy: HTTPS, verify leaf against step root                                                                                                                                                                                       |
 | Operator (person)          | Human admin                                                                                                                 | → OpenBao server: `bao` CLI. <br>→ Offline root CA: signs CSR                                                                                                                                                                       |
 
@@ -222,7 +222,7 @@ Container_Boundary(bao, "OpenBao server") {
     Component(storage, "Raft storage layer", "barrier encryption", "Encrypted KV, cert store, ACME state")
 }
 
-Container_Boundary(host, "ca host") {
+Container_Boundary(host, "host") {
     Component(plugin, "kms-pkcs11 plugin", "openbao-plugin-kms-pkcs11", "PKCS#11 operations: decrypt OAEP, ECDSA sign")
     Component(opensc, "OpenSC + pcscd", "opensc-pkcs11.so, pcscd", "PKCS#11 → PC/SC → CCID")
 }
@@ -230,7 +230,7 @@ Container_Boundary(host, "ca host") {
 Container_Ext(hsm, "Pico HSM", "RP2350", "bao-seal (RSA-4096) · bao-pki-intermediate (P-384)")
 System_Ext(caddy, "Caddy", "ACME client")
 System_Ext(certbot, "certbot", "ACME client")
-System_Ext(dns, "Internal DNS", "10.0.25.1:53")
+System_Ext(dns, "Internal DNS")
 System_Ext(rootca, "Offline root CA", "Signed the intermediate cert once")
 
 SHOW_LEGEND()
@@ -256,7 +256,7 @@ Component(opensc, "OpenSC + pcscd", "opensc-pkcs11.so, pcscd", "PKCS#11 → PC/S
 Container_Ext(hsm, "Pico HSM", "RP2350", "bao-seal · bao-pki-intermediate")
 System_Ext(caddy, "Caddy", "ACME client")
 System_Ext(certbot, "certbot", "ACME client")
-System_Ext(dns, "Internal DNS", "10.0.25.1:53")
+System_Ext(dns, "Internal DNS")
 System_Ext(rootca, "Offline root CA", "Signed intermediate once")
 
 Rel(caddy, api, "ACME over HTTPS + EAB")
@@ -296,7 +296,7 @@ SHOW_LEGEND()
 | Pico HSM (container ext.)         | Holds `bao-seal` (RSA-4096, OAEP decrypt) and `bao-pki-intermediate` (P-384, ECDSA sign), under MKEK/DKEK           | ← OpenSC + pcscd: APDUs. Never exports the private keys                                                                                                                                                                   |
 | Caddy (external system)           | ACME client + TLS terminator                                                                                        | → API listener: ACME requests. <br>← Challenge engine: validation fetch. <br>→ Service clients: HTTPS                                                                                                                     |
 | certbot (external system)         | ACME client + timer                                                                                                 | → API listener: ACME requests. <br>← Challenge engine: validation fetch                                                                                                                                                   |
-| Internal DNS (external system)    | Resolver 10.0.25.1:53                                                                                               | ← Challenge engine: dns-01 TXT lookups                                                                                                                                                                                    |
+| Internal DNS (external system)    | Resolver | ← Challenge engine: dns-01 TXT lookups                                                                                                                                                                                    |
 | Offline root CA (external system) | Root trust anchor                                                                                                   | ← Operator: signs intermediate CSR; clients verify leaf chains against it                                                                                                                                                 |
 
 # Implementation
