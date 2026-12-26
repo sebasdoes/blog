@@ -50,59 +50,59 @@ For more information about OpenBao's security architecture, see [here](https://o
 ### Chain of trust
 ```plantuml
 @startuml
-package "Pico HSM (RP2350) — keys never leave" as HSM {
-  rectangle "OTP key\notp_key_1 (OTP row 0xE90)" as OTP
-  rectangle "User PIN\nsession only, never stored" as PIN
-  rectangle "MKEK\nAES-256 device master key" as MKEK
-  rectangle "DKEK\nAES-256, key domain 0" as DKEK
-  rectangle "DKEK share + passphrase\ndkek-share-1.pbe (offline)" as SHARE
-  rectangle "bao-seal\nRSA-4096 private key" as SEAL
-  rectangle "bao-pki-intermediate\nECDSA P-384 private key" as INTERM
-  rectangle "DKEK-wrapped key blob\n*.wrapped (offline backup)" as WRAP
+!include <C4/C4_Container>
+
+title Key hierarchy and chain of trust — Pico HSM + OpenBao
+
+LAYOUT_WITH_LEGEND()
+skinparam nodesep 110
+skinparam ranksep 90
+skinparam padding 10
+
+Person(operator, "Operator", "Custodian of PIN, DKEK shares and offline root key")
+
+System_Boundary(hsm, "Pico HSM (RP2350) — keys never leave") {
+    ContainerDb(share, "DKEK share + passphrase", "dkek-share-1.pbe · offline", "XORed inside the card at import to rebuild the DKEK")
+    ContainerDb(wrap, "DKEK-wrapped key blob", "*.wrapped · offline", "Backup copy; unwrapped by a board holding the same DKEK")
+    Container(otp, "OTP key", "otp_key_1 · OTP row 0xE90", "Masks the MKEK in flash")
+    Container(pin, "User PIN", "Session only", "Derives the key that encrypts the MKEK")
+    Container(mkek, "MKEK", "AES-256", "Device master key; encrypts every stored key object")
+    Container(dkek, "DKEK", "AES-256 · key domain 0", "Wraps exported keys for backup/migration")
+    ContainerDb(seal, "bao-seal", "RSA-4096 private key", "OpenBao auto-unseal key")
+    ContainerDb(interm, "bao-pki-intermediate", "ECDSA P-384 private key", "CA signing key")
 }
 
-package "OpenBao (host)" as BAO {
-  rectangle "Recovery keys\n5 shares, threshold 3 (offline)" as REC
-  rectangle "Root key" as ROOT
-  rectangle "Barrier keyring\nAES-GCM" as KEYRING
-  rectangle "Raft storage\nKV secrets, certs, ACME accounts" as DATA
+System_Boundary(bao, "OpenBao (ca host)") {
+    ContainerDb(root, "Root key", "", "Encrypts the barrier keyring; break-glass via 5-of-3 recovery keys")
+    ContainerDb(keyring, "Barrier keyring", "AES-GCM", "Encrypts everything OpenBao stores")
+    ContainerDb(data, "Raft storage", "", "KV secrets, certificates, ACME accounts")
 }
 
-package "Offline root" as OFFLINE {
-  rectangle "Step root CA cert + key" as RCA
+System_Boundary(certs, "Certificate trust") {
+    Container(rca, "Step root CA", "cert + key · offline", "Trust anchor; signs the intermediate once")
+    Container(ic, "Intermediate cert", "Smallstep Vault Intermediate CA", "P-384 · CA:TRUE · pathlen:0 — public half of the HSM key")
+    Container(leaf, "Leaf certificates", "X.509", "certbot · Caddy · API; verified by clients against the root")
 }
 
-package "Certificate trust" as CERTS {
-  rectangle "Intermediate cert\nSmallstep Vault Intermediate CA\nP-384 · CA:TRUE · pathlen:0" as IC
-  rectangle "Leaf certificates\ncertbot · Caddy · API" as LEAF
-}
+Rel_D(operator, mkek, "sets PIN / imports DKEK", "sc-hsm-tool, pkcs11-tool")
+Rel_D(otp, mkek, "masks in flash")
+Rel_D(pin, mkek, "derived key encrypts")
+Rel_D(mkek, dkek, "encrypts at rest")
+Rel_D(mkek, seal, "encrypts at rest")
+Rel_D(mkek, interm, "encrypts at rest")
+Rel_D(share, dkek, "XORed at import")
+Rel_D(wrap, interm, "unwrap on replacement board")
+Rel_D(seal, root, "RSA-OAEP decrypt at unseal")
+Rel_D(root, keyring, "encrypts")
+Rel_D(keyring, data, "encrypts")
+Rel_D(rca, ic, "signs once, offline")
+Rel_D(interm, ic, "private key of")
+Rel_D(ic, leaf, "signs via PKCS#11")
 
-OTP --> "masks MKEK in flash" MKEK
-PIN --> "derived key encrypts MKEK" MKEK
-MKEK --> "encrypts at rest" DKEK
-MKEK --> "encrypts at rest" SEAL
-MKEK --> "encrypts at rest" INTERM
-SHARE ..> "XORed inside card at import" DKEK
-INTERM --> "wrap" WRAP
-WRAP ..> "unwrap on replacement board" INTERM
-
-SEAL --> "RSA-OAEP decrypt at unseal" ROOT
-ROOT --> "encrypts" KEYRING
-KEYRING --> "encrypts" DATA
-REC ..> "generate-root / rekey" ROOT
-
-RCA --> "signs once, offline" IC
-INTERM ..> "private key of" IC
-IC --> "signs via PKCS#11" LEAF
-LEAF ..> "verified against" RCA
 @enduml
 ```
 
 ## Diagrams
-
-> [!error] Ai-generated
-> These diagrams and tables are AI generated and are pending verification and improvement.
-
 
 ### System Context
 
